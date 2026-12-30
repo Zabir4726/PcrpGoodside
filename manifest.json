@@ -1,0 +1,21 @@
+{
+  "name": "KanaFlow — Belajar Hiragana",
+  "short_name": "KanaFlow",
+  "description": "Aplikasi web belajar dan menghafal huruf Hiragana interaktif.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#2D3E5E",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

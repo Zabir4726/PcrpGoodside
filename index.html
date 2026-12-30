@@ -1,0 +1,1340 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KanaFlow — Belajar Hiragana Interaktif</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans JP & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        jp: ['"Noto Sans JP"', 'sans-serif'],
+                    },
+                    colors: {
+                        washi: '#FAF7F2',
+                        washiCard: '#FFFFFF',
+                        indigoJP: {
+                            DEFAULT: '#2D3E5E',
+                            light: '#43587F',
+                            dark: '#1E2A40',
+                            soft: '#EEF1F7'
+                        },
+                        sakura: {
+                            DEFAULT: '#E899A5',
+                            light: '#FCECEF',
+                            dark: '#D47281'
+                        },
+                        matcha: {
+                            DEFAULT: '#6B9080',
+                            light: '#EAF2EE'
+                        },
+                        ink: '#2C2A29',
+                        muted: '#6E6B68'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Tekstur lembut kertas washi */
+        body {
+            background-color: #FAF7F2;
+            background-image: radial-gradient(#E5DFD5 0.65px, transparent 0.65px);
+            background-size: 22px 22px;
+            color: #2C2A29;
+            overflow-x: hidden;
+        }
+
+        /* Animasi 3D Flip untuk Flashcard */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        /* Scrollbar halus */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #FAF7F2; }
+        ::-webkit-scrollbar-thumb { background: #D1CBBF; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #A9A295; }
+
+        /* Garis bantu kanvas tracing ala kotak latihan Jepang */
+        .tracing-grid {
+            background-image: 
+                linear-gradient(to right, rgba(45, 62, 94, 0.14) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(45, 62, 94, 0.14) 1px, transparent 1px),
+                linear-gradient(to right, rgba(45, 62, 94, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(45, 62, 94, 0.06) 1px, transparent 1px);
+            background-size: 100% 50%, 50% 100%, 25% 25%, 25% 25%;
+            background-position: 0 50%, 50% 0, 0 0, 0 0;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up {
+            animation: fadeInUp 0.35s ease-out forwards;
+        }
+
+        /* Animasi pulse & ripple saat suara diputar */
+        @keyframes audioPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 153, 165, 0.7); }
+            50% { transform: scale(1.05); box-shadow: 0 0 0 8px rgba(232, 153, 165, 0); }
+        }
+        .audio-playing {
+            animation: audioPulse 1s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- Header Navigasi -->
+    <header class="sticky top-0 z-30 bg-washi/95 backdrop-blur-md border-b border-stone-200/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Brand -->
+            <button onclick="switchView('learn')" class="flex items-center gap-2.5 group focus:outline-none shrink-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigoJP text-white flex items-center justify-center font-jp font-bold text-lg sm:text-xl shadow-sm group-hover:bg-sakura-dark transition-colors">
+                    あ
+                </div>
+                <div class="text-left hidden xs:block sm:block">
+                    <h1 class="font-bold text-indigoJP text-base sm:text-lg leading-tight tracking-tight">KanaFlow</h1>
+                    <p class="text-[10px] sm:text-[11px] text-muted font-jp font-medium">ひらがな</p>
+                </div>
+            </button>
+
+            <!-- Tabs Navigasi Utama -->
+            <nav class="flex items-center gap-1 bg-stone-200/60 p-1 rounded-xl">
+                <button id="nav-learn" onclick="switchView('learn')" class="px-2.5 sm:px-4 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold transition-all bg-white text-indigoJP shadow-sm">
+                    Belajar
+                </button>
+                <button id="nav-select" onclick="switchView('select')" class="px-2.5 sm:px-4 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold transition-all text-muted hover:text-indigoJP flex items-center gap-1">
+                    <span>Hafalkan</span>
+                    <span id="nav-badge-count" class="bg-sakura-dark text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold hidden">0</span>
+                </button>
+                <button id="nav-progress" onclick="switchView('progress')" class="px-2.5 sm:px-4 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold transition-all text-muted hover:text-indigoJP">
+                    Progres
+                </button>
+            </nav>
+
+            <!-- Tombol Tes Suara -->
+            <button id="btn-test-audio" onclick="testAudioPlayback()" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-sakura-light hover:bg-sakura/40 text-sakura-dark text-[11px] sm:text-xs font-bold border border-sakura/50 transition-all" title="Uji suara Hiragana: あいうえお">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                <span class="hidden sm:inline">Tes Suara</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- ============================================== -->
+        <!-- VIEW 1: BELAJAR (REFERENSI LENGKAP 46 HURUF)   -->
+        <!-- ============================================== -->
+        <section id="view-learn" class="animate-fade-in-up space-y-6">
+            <!-- Hero Banner -->
+            <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/70 shadow-sm relative overflow-hidden">
+                <div class="absolute -right-6 -top-8 text-[140px] sm:text-[170px] font-jp font-black text-sakura-light select-none pointer-events-none leading-none">
+                    桜
+                </div>
+                <div class="relative z-10 max-w-2xl">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sakura-light text-sakura-dark text-xs font-bold mb-3">
+                        <span>🌸</span> Panduan Referensi Lengkap 46 Huruf
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-indigoJP tracking-tight mb-2">
+                        Kenali & Kuasai Hiragana Sebelum Menghafal
+                    </h2>
+                    <p class="text-sm sm:text-base text-muted leading-relaxed mb-5">
+                        Ketuk huruf mana saja untuk melihat detail lengkap, mendengarkan suara asli Jepang, tips mengingat (mnemonik), panduan urutan goresan, contoh kosakata, serta <strong>kanvas latihan menulis</strong>.
+                    </p>
+                    <div class="flex flex-wrap gap-3 items-center">
+                        <button onclick="switchView('select')" class="px-5 py-2.5 bg-indigoJP hover:bg-indigoJP-light text-white font-semibold rounded-xl text-sm shadow-sm transition-all flex items-center gap-2">
+                            <span>Pilih Baris & Mulai Hafalan</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path></svg>
+                        </button>
+                        <div class="text-xs text-muted bg-washi px-3.5 py-2 rounded-xl border border-stone-200/80 font-medium">
+                            Dikuasai: <span id="learn-progress-text" class="font-bold text-matcha">0 / 46 huruf</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Container Tabel Referensi -->
+            <div id="reference-grid-container" class="space-y-5">
+                <!-- Diisi oleh JS -->
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 2: PEMILIH BARIS KUSTOM (HAFALKAN)        -->
+        <!-- ============================================== -->
+        <section id="view-select" class="hidden animate-fade-in-up space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/70 shadow-sm">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                    <div>
+                        <span class="inline-block px-3 py-1 rounded-full bg-indigoJP-soft text-indigoJP text-xs font-bold mb-2">Pemilih Baris Kustom</span>
+                        <h2 class="text-2xl font-extrabold text-indigoJP tracking-tight">Pilih Baris yang Ingin Dihafal</h2>
+                        <p class="text-sm text-muted mt-1">Pilih tepat baris yang kamu mau, misalnya <strong>A, Wa, dan Sa</strong> atau hanya <strong>A dan Wa</strong>.</p>
+                    </div>
+                    <!-- Tombol Pintas -->
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="quickSelect('vowels')" class="px-3 py-1.5 rounded-lg bg-sakura-light hover:bg-sakura/40 text-sakura-dark text-xs font-bold transition-colors">
+                            Baris A saja
+                        </button>
+                        <button onclick="quickSelect('all')" class="px-3 py-1.5 rounded-lg bg-indigoJP-soft hover:bg-indigoJP/20 text-indigoJP text-xs font-bold transition-colors">
+                            Pilih Semua
+                        </button>
+                        <button onclick="quickSelect('clear')" class="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-muted text-xs font-bold transition-colors">
+                            Hapus Semua
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Grid Chips Pilihan Baris -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3" id="selector-rows-container">
+                    <!-- Diisi oleh JS -->
+                </div>
+            </div>
+
+            <!-- Bar Aksi Bawah (Sticky) -->
+            <div class="sticky bottom-4 z-20">
+                <div class="bg-indigoJP text-white rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col lg:flex-row items-center justify-between gap-4 border border-indigoJP-light/30">
+                    <div class="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-start">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center font-bold text-xl text-sakura shrink-0" id="selected-char-count">
+                                0
+                            </div>
+                            <div>
+                                <p class="text-sm font-bold" id="selected-summary-title">Belum ada baris dipilih</p>
+                                <p class="text-xs text-white/75" id="selected-summary-sub">Centang minimal satu baris di atas.</p>
+                            </div>
+                        </div>
+
+                        <!-- Toggle Acak Urutan -->
+                        <label class="flex items-center gap-2 cursor-pointer bg-white/10 hover:bg-white/15 px-3 py-2 rounded-xl text-xs font-semibold select-none shrink-0">
+                            <input type="checkbox" id="shuffle-toggle" checked class="w-4 h-4 accent-sakura rounded">
+                            <span>Acak Urutan</span>
+                        </label>
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-2 w-full lg:w-auto">
+                        <button onclick="startPractice('flashcard')" id="btn-start-flashcard" disabled class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition-all">
+                            📇 Flashcard
+                        </button>
+                        <button onclick="startPractice('quiz')" id="btn-start-quiz" disabled class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-sakura-dark hover:bg-sakura disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition-all shadow-sm">
+                            🎯 Kuis Pilihan Ganda
+                        </button>
+                        <button onclick="startPractice('typing')" id="btn-start-typing" disabled class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-matcha hover:bg-matcha/90 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold transition-all shadow-sm">
+                            ⌨️ Mode Ketik
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 3: PROGRES BELAJAR                        -->
+        <!-- ============================================== -->
+        <section id="view-progress" class="hidden animate-fade-in-up space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/70 shadow-sm space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span class="inline-block px-3 py-1 rounded-full bg-matcha-light text-matcha text-xs font-bold mb-2">Statistik Tersimpan</span>
+                        <h2 class="text-2xl font-extrabold text-indigoJP">Progres Belajar Kamu</h2>
+                        <p class="text-sm text-muted">Semua progres tersimpan otomatis di browser perangkat ini.</p>
+                    </div>
+                    <button onclick="resetAllProgress()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-stone-100 hover:bg-sakura-light text-muted hover:text-sakura-dark text-xs font-bold transition-colors border border-stone-200">
+                        Reset Progres
+                    </button>
+                </div>
+
+                <!-- Ringkasan Angka -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-washi p-4 rounded-2xl border border-stone-200/70 text-center">
+                        <p class="text-xs text-muted font-medium">Penguasaan Total</p>
+                        <p id="stat-mastery-pct" class="text-3xl font-black text-indigoJP mt-1">0%</p>
+                        <p class="text-[11px] text-muted">dari 46 huruf</p>
+                    </div>
+                    <div class="bg-washi p-4 rounded-2xl border border-stone-200/70 text-center">
+                        <p class="text-xs text-muted font-medium">Huruf Dikuasai</p>
+                        <p id="stat-mastered-count" class="text-3xl font-black text-matcha mt-1">0</p>
+                        <p class="text-[11px] text-muted">dari 46 huruf</p>
+                    </div>
+                    <div class="bg-washi p-4 rounded-2xl border border-stone-200/70 text-center">
+                        <p class="text-xs text-muted font-medium">Total Sesi Kuis</p>
+                        <p id="stat-sessions" class="text-3xl font-black text-sakura-dark mt-1">0</p>
+                        <p class="text-[11px] text-muted">latihan selesai</p>
+                    </div>
+                    <div class="bg-washi p-4 rounded-2xl border border-stone-200/70 text-center">
+                        <p class="text-xs text-muted font-medium">Streak Terbaik</p>
+                        <p id="stat-best-streak" class="text-3xl font-black text-indigoJP mt-1">0</p>
+                        <p class="text-[11px] text-muted">🔥 benar beruntun</p>
+                    </div>
+                </div>
+
+                <!-- Bar Progres per Baris -->
+                <div>
+                    <h3 class="text-sm font-bold text-indigoJP mb-3">Penguasaan per Baris</h3>
+                    <div id="progress-rows-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Diisi oleh JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 4: MODE LATIHAN (FLASHCARD/QUIZ/TYPING)   -->
+        <!-- ============================================== -->
+        <section id="view-practice" class="hidden animate-fade-in-up max-w-2xl mx-auto space-y-5">
+            <!-- Header Sesi Latihan -->
+            <div class="flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-stone-200/80 shadow-sm">
+                <button onclick="switchView('select')" class="text-xs sm:text-sm font-semibold text-muted hover:text-indigoJP flex items-center gap-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    Ganti Baris
+                </button>
+                <div class="text-center">
+                    <span id="practice-mode-label" class="text-xs font-bold text-indigoJP uppercase tracking-wider">Flashcard</span>
+                    <div class="text-[11px] text-muted font-medium" id="practice-counter">1 / 5</div>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-bold">
+                    <span class="px-2.5 py-1 rounded-lg bg-sakura-light text-sakura-dark flex items-center gap-1" title="Streak Benar">
+                        🔥 <span id="practice-streak">0</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Bar Progres Sesi -->
+            <div class="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
+                <div id="practice-progress-bar" class="bg-indigoJP h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 4A: FLASHCARD -->
+            <div id="mode-flashcard" class="hidden space-y-6">
+                <div class="perspective-1000 w-full h-80 sm:h-96 cursor-pointer" onclick="flipFlashcard()">
+                    <div id="flashcard-inner" class="relative w-full h-full transform-style-3d">
+                        <!-- Sisi Depan -->
+                        <div class="absolute inset-0 backface-hidden bg-white rounded-3xl border-2 border-stone-200/80 shadow-md flex flex-col items-center justify-center p-6 select-none">
+                            <span class="absolute top-5 left-5 text-xs font-bold px-2.5 py-1 rounded-lg bg-washi text-muted" id="fc-row-badge">Baris A</span>
+                            <button onclick="event.stopPropagation(); playJapaneseAudio(currentItem.kana, this)" class="absolute top-4 right-4 p-2.5 rounded-full bg-indigoJP-soft hover:bg-indigoJP text-indigoJP hover:text-white transition-colors" title="Dengar Suara">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                            </button>
+                            <div class="font-jp font-black text-8xl sm:text-9xl text-indigoJP" id="fc-front-kana">あ</div>
+                            <p class="text-xs text-muted mt-6 font-medium animate-pulse">Ketuk kartu untuk membalik</p>
+                        </div>
+
+                        <!-- Sisi Belakang -->
+                        <div class="absolute inset-0 backface-hidden rotate-y-180 bg-indigoJP text-white rounded-3xl shadow-md flex flex-col items-center justify-center p-6 text-center select-none">
+                            <div class="font-jp font-bold text-3xl text-sakura mb-0.5" id="fc-back-kana">あ</div>
+                            <div class="text-5xl font-extrabold tracking-wide mb-1.5" id="fc-back-romaji">a</div>
+                            <div class="text-xs sm:text-sm text-white/80 mb-4" id="fc-back-pronounce">...</div>
+                            
+                            <div class="bg-white/10 rounded-2xl p-3.5 w-full max-w-sm text-left mb-2.5">
+                                <p class="text-[10px] uppercase tracking-wider text-sakura font-bold mb-1">💡 Cara Mudah Mengingat</p>
+                                <p class="text-xs text-white/95 leading-relaxed" id="fc-back-mnemonic">...</p>
+                            </div>
+                            <div class="bg-white/10 rounded-2xl p-3.5 w-full max-w-sm text-left flex items-center justify-between">
+                                <div>
+                                    <p class="text-[10px] uppercase tracking-wider text-matcha-light font-bold">Contoh Kata</p>
+                                    <p class="text-sm font-jp font-bold" id="fc-back-word">あめ (ame)</p>
+                                    <p class="text-xs text-white/80" id="fc-back-meaning">Hujan</p>
+                                </div>
+                                <button onclick="event.stopPropagation(); playJapaneseAudio(currentItem.examples[0].jp, this)" class="p-2 rounded-full bg-white/15 hover:bg-white/25 transition-colors">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Flashcard -->
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="answerFlashcard(false)" class="py-3.5 rounded-2xl bg-white border-2 border-sakura hover:bg-sakura-light text-sakura-dark font-bold text-sm transition-all shadow-sm">
+                        🔄 Ulangi
+                    </button>
+                    <button onclick="answerFlashcard(true)" class="py-3.5 rounded-2xl bg-matcha hover:bg-matcha/90 text-white font-bold text-sm transition-all shadow-sm">
+                        ✅ Sudah Hafal
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4B: KUIS PILIHAN GANDA -->
+            <div id="mode-quiz" class="hidden space-y-5">
+                <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-sm text-center">
+                    <p class="text-xs font-bold uppercase tracking-wider text-muted mb-2">Skor: <span id="quiz-score" class="text-matcha">0</span></p>
+                    <div id="quiz-prompt" class="font-jp font-black text-7xl sm:text-8xl text-indigoJP my-4">あ</div>
+                    <div class="flex justify-center mt-2">
+                        <button onclick="playJapaneseAudio(currentItem.kana, this)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sakura-light hover:bg-sakura/40 text-xs font-bold text-sakura-dark border border-sakura/40 transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                            Dengar Suara
+                        </button>
+                    </div>
+                    <div id="quiz-feedback" class="h-7 mt-4 text-sm font-bold flex items-center justify-center"></div>
+                </div>
+
+                <div id="quiz-options" class="grid grid-cols-2 gap-3">
+                    <!-- 4 tombol pilihan diisi JS -->
+                </div>
+            </div>
+
+            <!-- 4C: MODE KETIK -->
+            <div id="mode-typing" class="hidden space-y-5">
+                <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-sm text-center">
+                    <p class="text-xs font-bold uppercase tracking-wider text-muted mb-2">Ketik Romaji untuk huruf ini:</p>
+                    <div id="typing-prompt" class="font-jp font-black text-8xl text-indigoJP my-4">あ</div>
+                    <button onclick="playJapaneseAudio(currentItem.kana, this)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sakura-light hover:bg-sakura/40 text-xs font-bold text-sakura-dark border border-sakura/40 transition-colors mb-5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                        Dengar Petunjuk Suara
+                    </button>
+
+                    <form onsubmit="submitTypingAnswer(event)" class="max-w-xs mx-auto flex flex-col gap-3">
+                        <input type="text" id="typing-input" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Contoh: a, sa, wa..." class="w-full text-center text-2xl font-bold py-3 px-4 rounded-2xl border-2 border-stone-300 focus:border-indigoJP focus:outline-none bg-washi transition-colors">
+                        <button type="submit" id="typing-submit-btn" class="w-full py-3 rounded-2xl bg-indigoJP hover:bg-indigoJP-light text-white font-bold text-sm transition-all shadow-sm">
+                            Cek
+                        </button>
+                    </form>
+                    <div id="typing-feedback" class="h-8 mt-4 text-sm font-bold flex items-center justify-center"></div>
+                    <button id="typing-next-btn" onclick="nextTypingItem()" class="hidden mx-auto mt-2 px-6 py-2.5 rounded-xl bg-matcha hover:bg-matcha/90 text-white font-bold text-xs sm:text-sm shadow-sm transition-all">
+                        Lanjut Berikutnya →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VIEW 5: HASIL AKHIR SESI                       -->
+        <!-- ============================================== -->
+        <section id="view-result" class="hidden animate-fade-in-up max-w-xl mx-auto">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-md text-center space-y-6">
+                <div class="w-20 h-20 mx-auto rounded-full bg-sakura-light flex items-center justify-center text-4xl">
+                    🌸
+                </div>
+                <div>
+                    <h2 class="text-2xl font-extrabold text-indigoJP">Sesi Selesai! Otsukaresama!</h2>
+                    <p class="text-sm text-muted mt-1">Hebat! Terus berlatih agar semakin lancar membaca Hiragana.</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 bg-washi p-4 rounded-2xl border border-stone-200/70">
+                    <div>
+                        <p class="text-xs text-muted font-medium">Akurasi</p>
+                        <p id="result-accuracy" class="text-2xl font-black text-indigoJP">0%</p>
+                    </div>
+                    <div class="border-x border-stone-200">
+                        <p class="text-xs text-muted font-medium">Benar</p>
+                        <p id="result-correct" class="text-2xl font-black text-matcha">0</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-muted font-medium">Perlu Ulang</p>
+                        <p id="result-wrong" class="text-2xl font-black text-sakura-dark">0</p>
+                    </div>
+                </div>
+
+                <div id="result-mistakes-container" class="hidden text-left bg-sakura-light/60 p-4 rounded-2xl border border-sakura/40">
+                    <p class="text-xs font-bold text-sakura-dark uppercase tracking-wider mb-3">Huruf yang perlu diulang:</p>
+                    <div id="result-mistakes-list" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button id="btn-retry-mistakes" onclick="retryMistakes()" class="hidden flex-1 py-3 px-4 rounded-xl bg-sakura-dark hover:bg-sakura text-white font-bold text-sm transition-all shadow-sm">
+                        🔄 Ulangi yang Salah
+                    </button>
+                    <button onclick="startPractice(currentMode)" class="flex-1 py-3 px-4 rounded-xl bg-indigoJP hover:bg-indigoJP-light text-white font-bold text-sm transition-all shadow-sm">
+                        Latihan Lagi
+                    </button>
+                    <button onclick="switchView('select')" class="flex-1 py-3 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-indigoJP font-bold text-sm transition-all">
+                        Pilih Baris Lain
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ============================================== -->
+    <!-- MODAL DETAIL KARAKTER & KANVAS TRACING         -->
+    <!-- ============================================== -->
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-indigoJP-dark/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-2xl max-h-[92vh] rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-fade-in-up">
+            <!-- Header Modal -->
+            <div class="px-5 sm:px-6 py-4 border-b border-stone-100 flex items-center justify-between bg-washi">
+                <div class="flex items-center gap-2">
+                    <span id="modal-row-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-indigoJP-soft text-indigoJP">Baris A</span>
+                    <span id="modal-strokes-badge" class="text-xs font-semibold text-muted">3 Goresan</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="modal-mastered-btn" onclick="toggleModalMastered()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5">
+                        ✓ Tandai Sudah Hafal
+                    </button>
+                    <button onclick="closeDetailModal()" class="p-1.5 rounded-full hover:bg-stone-200 text-muted hover:text-ink transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Isi Modal -->
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+                <!-- Karakter Besar & Mnemonik -->
+                <div class="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+                    <div class="w-28 h-28 sm:w-32 sm:h-32 shrink-0 rounded-2xl bg-washi border-2 border-indigoJP/15 flex items-center justify-center shadow-inner">
+                        <span id="modal-kana" class="font-jp font-black text-7xl text-indigoJP">あ</span>
+                    </div>
+
+                    <div class="flex-1 text-center sm:text-left space-y-2 w-full">
+                        <div class="flex items-center justify-center sm:justify-start gap-3">
+                            <h3 id="modal-romaji" class="text-4xl font-extrabold text-indigoJP">a</h3>
+                            <button id="modal-audio-btn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-sakura-light hover:bg-sakura/40 text-sakura-dark text-xs font-bold transition-all border border-sakura/40">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                                Dengar Suara
+                            </button>
+                        </div>
+                        <p id="modal-pronounce" class="text-xs sm:text-sm text-muted font-medium"></p>
+                        
+                        <div class="bg-indigoJP-soft/70 rounded-xl p-3.5 mt-2 text-left border border-indigoJP/10">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-indigoJP mb-1">💡 Cara Mudah Mengingat (Mnemonik)</p>
+                            <p id="modal-mnemonic" class="text-xs sm:text-sm text-ink leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Urutan Goresan -->
+                <div class="bg-washi rounded-2xl p-4 border border-stone-200/80">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-indigoJP mb-1">✍️ Panduan Urutan Goresan</p>
+                    <p id="modal-stroke-desc" class="text-xs sm:text-sm text-ink leading-relaxed"></p>
+                </div>
+
+                <!-- Contoh Kosakata -->
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-matcha mb-2">📚 Contoh Kosakata</p>
+                    <div id="modal-examples-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <!-- Diisi oleh JS -->
+                    </div>
+                </div>
+
+                <!-- Kanvas Latihan Menulis (Tracing) -->
+                <div class="bg-washi rounded-2xl p-4 border border-stone-200/80">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <p class="text-xs font-bold text-indigoJP">Area Latihan Menulis (Tracing)</p>
+                            <p class="text-[11px] text-muted">Ikuti garis tipis memakai jari atau mouse</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="undoTracingCanvas()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-200 text-xs font-semibold text-indigoJP transition-colors">
+                                ↩ Undo
+                            </button>
+                            <button onclick="clearTracingCanvas()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-200 text-xs font-semibold text-muted hover:text-sakura-dark transition-colors">
+                                Bersihkan
+                            </button>
+                        </div>
+                    </div>
+                    <div class="relative w-full max-w-[240px] aspect-square mx-auto bg-white rounded-2xl border-2 border-indigoJP/20 overflow-hidden shadow-inner tracing-grid touch-none">
+                        <div id="canvas-watermark" class="absolute inset-0 flex items-center justify-center font-jp font-black text-[165px] text-indigoJP/10 select-none pointer-events-none leading-none">
+                            あ
+                        </div>
+                        <canvas id="tracing-canvas" class="relative z-10 w-full h-full cursor-crosshair"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Banner Toast Notifikasi -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] max-w-md w-[92%] sm:w-auto bg-indigoJP text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-2xl shadow-xl transition-all duration-300 opacity-0 pointer-events-none text-center border border-white/10">
+        Pesan
+    </div>
+
+    <!-- JavaScript Logic & Data 46 Hiragana Dasar -->
+    <script>
+        // ==========================================
+        // 1. DATA 46 HIRAGANA DASAR
+        // ==========================================
+        const HIRAGANA_GROUPS = [
+            {
+                id: 'a', name: 'Baris A', label: 'Vokal Dasar',
+                chars: [
+                    { kana: 'あ', romaji: 'a', pronounce: 'Seperti "a" pada kata "api".', strokes: 3, strokeDesc: '1. Garis mendatar pendek. 2. Garis vertikal sedikit melengkung. 3. Lengkungan spiral memutar di bagian bawah.', mnemonic: 'Bentuknya mirip huruf "A" kecil yang dikelilingi lingkaran.', examples: [{ jp: 'あめ', romaji: 'ame', meaning: 'Hujan' }, { jp: 'あさ', romaji: 'asa', meaning: 'Pagi' }] },
+                    { kana: 'い', romaji: 'i', pronounce: 'Seperti "i" pada kata "ikan".', strokes: 2, strokeDesc: '1. Garis lengkung kiri dengan kail kecil. 2. Garis lengkung pendek di sebelah kanan.', mnemonic: 'Seperti dua huruf "i" berdiri berdampingan.', examples: [{ jp: 'いぬ', romaji: 'inu', meaning: 'Anjing' }, { jp: 'いえ', romaji: 'ie', meaning: 'Rumah' }] },
+                    { kana: 'う', romaji: 'u', pronounce: 'Seperti "u" pada "ular" (bibir agak santai).', strokes: 2, strokeDesc: '1. Goresan pendek miring di atas. 2. Lengkungan lebar turun ke bawah.', mnemonic: 'Mirip huruf "U" miring atau orang yang sedang membungkuk.', examples: [{ jp: 'うみ', romaji: 'umi', meaning: 'Laut' }, { jp: 'うた', romaji: 'uta', meaning: 'Lagu' }] },
+                    { kana: 'え', romaji: 'e', pronounce: 'Seperti "e" pada kata "enak".', strokes: 2, strokeDesc: '1. Goresan miring pendek di atas. 2. Zig-zag seperti angka "2" yang melengkung.', mnemonic: 'Terlihat seperti burung "E"mu yang sedang berlari.', examples: [{ jp: 'えき', romaji: 'eki', meaning: 'Stasiun' }, { jp: 'えんぴつ', romaji: 'enpitsu', meaning: 'Pensil' }] },
+                    { kana: 'お', romaji: 'o', pronounce: 'Seperti "o" pada kata "obat".', strokes: 3, strokeDesc: '1. Garis mendatar pendek. 2. Garis vertikal turun lalu memutar ke kanan. 3. Titik kecil di kanan atas.', mnemonic: 'Seperti pemain golf yang sedang memukul bola (titik di kanan atas).', examples: [{ jp: 'おちゃ', romaji: 'ocha', meaning: 'Teh' }, { jp: 'おにぎり', romaji: 'onigiri', meaning: 'Nasi kepal' }] }
+                ]
+            },
+            {
+                id: 'ka', name: 'Baris Ka', label: 'K + Vokal',
+                chars: [
+                    { kana: 'か', romaji: 'ka', pronounce: 'Seperti "ka" pada "kaki".', strokes: 3, strokeDesc: '1. Lengkung berkait di kiri. 2. Garis miring memotong. 3. Titik pendek di kanan.', mnemonic: 'Mirip pisau tajam yang memotong "KA"yu.', examples: [{ jp: 'かさ', romaji: 'kasa', meaning: 'Payung' }, { jp: 'かわ', romaji: 'kawa', meaning: 'Sungai' }] },
+                    { kana: 'き', romaji: 'ki', pronounce: 'Seperti "ki" pada "kita".', strokes: 4, strokeDesc: '1. Dua garis mendatar sejajar. 3. Garis miring memotong. 4. Lengkungan bawah.', mnemonic: 'Persis seperti bentuk kunci ("KI" = key).', examples: [{ jp: 'き', romaji: 'ki', meaning: 'Pohon' }, { jp: 'きた', romaji: 'kita', meaning: 'Utara' }] },
+                    { kana: 'く', romaji: 'ku', pronounce: 'Seperti "ku" pada "kuku".', strokes: 1, strokeDesc: '1. Satu goresan sudut lancip menghadap ke kiri (<).', mnemonic: 'Mirip paruh burung "KU"cica.', examples: [{ jp: 'くも', romaji: 'kumo', meaning: 'Awan' }, { jp: 'くつ', romaji: 'kutsu', meaning: 'Sepatu' }] },
+                    { kana: 'け', romaji: 'ke', pronounce: 'Seperti "ke" pada "kertas".', strokes: 3, strokeDesc: '1. Garis vertikal kiri. 2. Garis mendatar kanan. 3. Garis vertikal kanan memotong melengkung.', mnemonic: 'Mirip tong "KE"g atau tiang gerbang.', examples: [{ jp: 'いけ', romaji: 'ike', meaning: 'Kolam' }, { jp: 'けさ', romaji: 'kesa', meaning: 'Pagi ini' }] },
+                    { kana: 'こ', romaji: 'ko', pronounce: 'Seperti "ko" pada "kopi".', strokes: 2, strokeDesc: '1. Garis mendatar atas berkait kecil. 2. Garis mendatar bawah melengkung.', mnemonic: 'Seperti dua ekor ikan "KO"i yang sejajar.', examples: [{ jp: 'こども', romaji: 'kodomo', meaning: 'Anak-anak' }, { jp: 'こころ', romaji: 'kokoro', meaning: 'Hati' }] }
+                ]
+            },
+            {
+                id: 'sa', name: 'Baris Sa', label: 'S + Vokal',
+                chars: [
+                    { kana: 'さ', romaji: 'sa', pronounce: 'Seperti "sa" pada "satu".', strokes: 3, strokeDesc: '1. Satu garis mendatar. 2. Garis miring memotong. 3. Lengkungan bawah.', mnemonic: 'Mirip orang tersenyum "SA"ntai (hanya punya 1 garis horizontal).', examples: [{ jp: 'さくら', romaji: 'sakura', meaning: 'Bunga Sakura' }, { jp: 'さかな', romaji: 'sakana', meaning: 'Ikan' }] },
+                    { kana: 'し', romaji: 'shi', pronounce: 'Dibaca "syi" lembut seperti "ship".', strokes: 1, strokeDesc: '1. Tarik lurus ke bawah lalu lengkungkan ke atas kanan.', mnemonic: 'Persis seperti kail pancing.', examples: [{ jp: 'しお', romaji: 'shio', meaning: 'Garam' }, { jp: 'しろ', romaji: 'shiro', meaning: 'Putih' }] },
+                    { kana: 'す', romaji: 'su', pronounce: 'Seperti "su" pada "susu".', strokes: 2, strokeDesc: '1. Garis mendatar. 2. Garis vertikal membuat simpul lingkaran kecil lalu turun.', mnemonic: 'Mirip tali yang membuat simpul "SU"muran.', examples: [{ jp: 'すし', romaji: 'sushi', meaning: 'Sushi' }, { jp: 'すいか', romaji: 'suika', meaning: 'Semangka' }] },
+                    { kana: 'せ', romaji: 'se', pronounce: 'Seperti "se" pada "sehat".', strokes: 3, strokeDesc: '1. Garis mendatar. 2. Garis vertikal kanan berkait. 3. Garis kiri turun lalu melengkung kanan.', mnemonic: 'Mirip mulut yang terbuka mengucapkan "SE"suatu.', examples: [{ jp: 'せんせい', romaji: 'sensei', meaning: 'Guru' }, { jp: 'せかい', romaji: 'sekai', meaning: 'Dunia' }] },
+                    { kana: 'そ', romaji: 'so', pronounce: 'Seperti "so" pada "soto".', strokes: 1, strokeDesc: '1. Satu goresan zig-zag di atas lalu lengkungan huruf C di bawah.', mnemonic: 'Seperti jahitan benang zigzag.', examples: [{ jp: 'そら', romaji: 'sora', meaning: 'Langit' }, { jp: 'そば', romaji: 'soba', meaning: 'Mi Soba' }] }
+                ]
+            },
+            {
+                id: 'ta', name: 'Baris Ta', label: 'T + Vokal',
+                chars: [
+                    { kana: 'た', romaji: 'ta', pronounce: 'Seperti "ta" pada "taman".', strokes: 4, strokeDesc: '1. Garis mendatar. 2. Garis miring memotong. 3. Dua lengkungan di kanan mirip こ.', mnemonic: 'Terlihat jelas seperti gabungan huruf "t" dan "a" (ta).', examples: [{ jp: 'たまご', romaji: 'tamago', meaning: 'Telur' }, { jp: 'たべる', romaji: 'taberu', meaning: 'Makan' }] },
+                    { kana: 'ち', romaji: 'chi', pronounce: 'Dibaca "ci" seperti "cinta".', strokes: 2, strokeDesc: '1. Garis mendatar pendek. 2. Garis memotong turun lalu melingkar seperti angka 5.', mnemonic: 'Sangat mirip dengan angka 5.', examples: [{ jp: 'ちず', romaji: 'chizu', meaning: 'Peta' }, { jp: 'ちから', romaji: 'chikara', meaning: 'Kekuatan' }] },
+                    { kana: 'つ', romaji: 'tsu', pronounce: 'Gabungan cepat "t" dan "s" lalu "u".', strokes: 1, strokeDesc: '1. Satu goresan lengkung lebar dari kiri ke kanan lalu turun.', mnemonic: 'Mirip ombak besar "TSU"nami.', examples: [{ jp: 'つき', romaji: 'tsuki', meaning: 'Bulan' }, { jp: 'つくえ', romaji: 'tsukue', meaning: 'Meja' }] },
+                    { kana: 'て', romaji: 'te', pronounce: 'Seperti "te" pada "teman".', strokes: 1, strokeDesc: '1. Garis mendatar pendek lalu melengkung seperti huruf C ke bawah.', mnemonic: 'Seperti telapak tangan ("TE" dalam bahasa Jepang).', examples: [{ jp: 'て', romaji: 'te', meaning: 'Tangan' }, { jp: 'てんき', romaji: 'tenki', meaning: 'Cuaca' }] },
+                    { kana: 'と', romaji: 'to', pronounce: 'Seperti "to" pada "toko".', strokes: 2, strokeDesc: '1. Garis miring pendek dari atas. 2. Lengkungan huruf C di bawahnya.', mnemonic: 'Seperti kaki dengan duri ("TO"e = jari kaki).', examples: [{ jp: 'とり', romaji: 'tori', meaning: 'Burung' }, { jp: 'とけい', romaji: 'tokei', meaning: 'Jam' }] }
+                ]
+            },
+            {
+                id: 'na', name: 'Baris Na', label: 'N + Vokal',
+                chars: [
+                    { kana: 'な', romaji: 'na', pronounce: 'Seperti "na" pada "nasi".', strokes: 4, strokeDesc: '1. Garis mendatar. 2. Garis miring. 3. Titik kanan atas. 4. Simpul di bawah.', mnemonic: 'Terlihat seperti orang berlutut berdoa ("NA"maste).', examples: [{ jp: 'なつ', romaji: 'natsu', meaning: 'Musim Panas' }, { jp: 'なまえ', romaji: 'namae', meaning: 'Nama' }] },
+                    { kana: 'に', romaji: 'ni', pronounce: 'Seperti "ni" pada "nilai".', strokes: 3, strokeDesc: '1. Garis vertikal berkait di kiri. 2. Dua garis lengkung kecil di kanan.', mnemonic: 'Seperti tulang lutut ("NI" = knee).', examples: [{ jp: 'にじ', romaji: 'niji', meaning: 'Pelangi' }, { jp: 'にく', romaji: 'niku', meaning: 'Daging' }] },
+                    { kana: 'ぬ', romaji: 'nu', pronounce: 'Seperti "nu" pada "nusa".', strokes: 2, strokeDesc: '1. Garis miring turun. 2. Lingkaran besar diakhiri simpul kecil di ujung.', mnemonic: 'Mirip sumpit yang menggulung mie ("NU" = noodles).', examples: [{ jp: 'いぬ', romaji: 'inu', meaning: 'Anjing' }, { jp: 'ぬの', romaji: 'nuno', meaning: 'Kain' }] },
+                    { kana: 'ね', romaji: 'ne', pronounce: 'Seperti "ne" pada "nenek".', strokes: 2, strokeDesc: '1. Garis vertikal. 2. Garis zig-zag memotong lalu membuat simpul di ujung.', mnemonic: 'Mirip kucing dengan ekor melingkar ("NE"ko).', examples: [{ jp: 'ねこ', romaji: 'neko', meaning: 'Kucing' }, { jp: 'ねる', romaji: 'neru', meaning: 'Tidur' }] },
+                    { kana: 'の', romaji: 'no', pronounce: 'Seperti "no" pada "nomor".', strokes: 1, strokeDesc: '1. Satu goresan memutar dari atas ke kiri bawah lalu naik melingkar.', mnemonic: 'Persis seperti rambu dilarang / "NO" sign.', examples: [{ jp: 'のみもの', romaji: 'nomimono', meaning: 'Minuman' }, { jp: 'のる', romaji: 'noru', meaning: 'Naik' }] }
+                ]
+            },
+            {
+                id: 'ha', name: 'Baris Ha', label: 'H + Vokal',
+                chars: [
+                    { kana: 'は', romaji: 'ha', pronounce: 'Seperti "ha" pada "hati" (sebagai partikel dibaca "wa").', strokes: 3, strokeDesc: '1. Garis vertikal berkait kiri. 2. Garis mendatar kanan. 3. Garis vertikal kanan bersimpul.', mnemonic: 'Mirip huruf "h" dan "a" (ha).', examples: [{ jp: 'はな', romaji: 'hana', meaning: 'Bunga' }, { jp: 'はる', romaji: 'haru', meaning: 'Musim Semi' }] },
+                    { kana: 'ひ', romaji: 'hi', pronounce: 'Seperti "hi" pada "hijau".', strokes: 1, strokeDesc: '1. Mendatar pendek, melengkung seperti huruf U besar, lalu ujungnya turun.', mnemonic: 'Seperti senyuman lebar orang tertawa "HI-hi".', examples: [{ jp: 'ひと', romaji: 'hito', meaning: 'Orang' }, { jp: 'ひこうき', romaji: 'hikouki', meaning: 'Pesawat' }] },
+                    { kana: 'ふ', romaji: 'fu', pronounce: 'Antara "fu" dan "hu" (meniup lembut).', strokes: 4, strokeDesc: '1. Titik atas. 2. Lengkungan tengah. 3. Titik kiri. 4. Titik kanan.', mnemonic: 'Mirip siluet Gunung "FU"ji dengan awan.', examples: [{ jp: 'ふゆ', romaji: 'fuyu', meaning: 'Musim Dingin' }, { jp: 'ふね', romaji: 'fune', meaning: 'Kapal' }] },
+                    { kana: 'へ', romaji: 'he', pronounce: 'Seperti "he" pada "hebat" (sebagai partikel dibaca "e").', strokes: 1, strokeDesc: '1. Satu goresan naik pendek lalu turun lebih panjang.', mnemonic: 'Mirip puncak gunung atau topi "HE"lm.', examples: [{ jp: 'へや', romaji: 'heya', meaning: 'Kamar' }, { jp: 'へび', romaji: 'hebi', meaning: 'Ular' }] },
+                    { kana: 'ほ', romaji: 'ho', pronounce: 'Seperti "ho" pada "hobi".', strokes: 4, strokeDesc: '1. Garis vertikal kiri. 2. Dua garis mendatar kanan. 3. Garis vertikal bersimpul.', mnemonic: 'Mirip は tapi punya atap di atasnya.', examples: [{ jp: 'ほし', romaji: 'hoshi', meaning: 'Bintang' }, { jp: 'ほん', romaji: 'hon', meaning: 'Buku' }] }
+                ]
+            },
+            {
+                id: 'ma', name: 'Baris Ma', label: 'M + Vokal',
+                chars: [
+                    { kana: 'ま', romaji: 'ma', pronounce: 'Seperti "ma" pada "makan".', strokes: 3, strokeDesc: '1. Dua garis mendatar sejajar. 3. Garis vertikal memotong lalu membuat simpul.', mnemonic: 'Mirip "MA"ma yang sedang menggendong bayi.', examples: [{ jp: 'まくら', romaji: 'makura', meaning: 'Bantal' }, { jp: 'まち', romaji: 'machi', meaning: 'Kota' }] },
+                    { kana: 'み', romaji: 'mi', pronounce: 'Seperti "mi" pada "minum".', strokes: 2, strokeDesc: '1. Garis seperti angka 2 bersimpul di bawah. 2. Garis miring memotong kanan.', mnemonic: 'Terlihat seperti angka 21.', examples: [{ jp: 'みず', romaji: 'mizu', meaning: 'Air' }, { jp: 'みみ', romaji: 'mimi', meaning: 'Telinga' }] },
+                    { kana: 'む', romaji: 'mu', pronounce: 'Seperti "mu" pada "muka".', strokes: 3, strokeDesc: '1. Garis mendatar. 2. Garis vertikal bersimpul lalu melengkung ke kanan. 3. Titik kecil di atas kanan.', mnemonic: 'Seperti wajah sapi bersuara "MU"u.', examples: [{ jp: 'むし', romaji: 'mushi', meaning: 'Serangga' }, { jp: 'むら', romaji: 'mura', meaning: 'Desa' }] },
+                    { kana: 'め', romaji: 'me', pronounce: 'Seperti "me" pada "meja".', strokes: 2, strokeDesc: '1. Garis miring turun. 2. Lingkaran besar tanpa simpul di ujung.', mnemonic: 'Mirip bentuk mata ("ME" = mata dalam bahasa Jepang).', examples: [{ jp: 'め', romaji: 'me', meaning: 'Mata' }, { jp: 'めがね', romaji: 'megane', meaning: 'Kacamata' }] },
+                    { kana: 'も', romaji: 'mo', pronounce: 'Seperti "mo" pada "mobil".', strokes: 3, strokeDesc: '1. Garis lengkung huruf J panjang. 2. Dua garis mendatar memotong.', mnemonic: 'Kail pancing dengan lebih banyak ("MO"re) umpan.', examples: [{ jp: 'もり', romaji: 'mori', meaning: 'Hutan' }, { jp: 'もも', romaji: 'momo', meaning: 'Persik' }] }
+                ]
+            },
+            {
+                id: 'ya', name: 'Baris Ya', label: 'Y + Vokal',
+                chars: [
+                    { kana: 'や', romaji: 'ya', pronounce: 'Seperti "ya" pada "yakin".', strokes: 3, strokeDesc: '1. Garis lengkung lebar. 2. Titik miring atas. 3. Garis miring memotong ke bawah.', mnemonic: 'Mirip kepala hewan "YA"k bertanduk.', examples: [{ jp: 'やま', romaji: 'yama', meaning: 'Gunung' }, { jp: 'やさい', romaji: 'yasai', meaning: 'Sayuran' }] },
+                    { kana: 'ゆ', romaji: 'yu', pronounce: 'Seperti "yu" pada "yuyu".', strokes: 2, strokeDesc: '1. Garis vertikal berkait melingkar besar. 2. Garis vertikal memotong.', mnemonic: 'Seperti ikan yang berenang di air.', examples: [{ jp: 'ゆき', romaji: 'yuki', meaning: 'Salju' }, { jp: 'ゆめ', romaji: 'yume', meaning: 'Mimpi' }] },
+                    { kana: 'よ', romaji: 'yo', pronounce: 'Seperti "yo" pada "yoyo".', strokes: 2, strokeDesc: '1. Garis mendatar pendek di kanan. 2. Garis vertikal turun lalu bersimpul di bawah.', mnemonic: 'Mirip "YO"yo yang digantung di tali.', examples: [{ jp: 'よる', romaji: 'yoru', meaning: 'Malam' }, { jp: 'よむ', romaji: 'yomu', meaning: 'Membaca' }] }
+                ]
+            },
+            {
+                id: 'ra', name: 'Baris Ra', label: 'R + Vokal',
+                chars: [
+                    { kana: 'ら', romaji: 'ra', pronounce: 'Bunyi R Jepang ringan (antara R dan L).', strokes: 2, strokeDesc: '1. Garis miring pendek di atas. 2. Garis turun lalu melengkung lebar ke kanan bawah.', mnemonic: 'Mirip kelinci ("RA"bbit) yang sedang duduk.', examples: [{ jp: 'らいねん', romaji: 'rainen', meaning: 'Tahun depan' }, { jp: 'らく', romaji: 'raku', meaning: 'Nyaman' }] },
+                    { kana: 'り', romaji: 'ri', pronounce: 'Bunyi R/L ringan + i.', strokes: 2, strokeDesc: '1. Garis vertikal berkait kiri. 2. Garis vertikal lebih panjang melengkung kanan.', mnemonic: 'Seperti dua helai rumput alang-alang.', examples: [{ jp: 'りんご', romaji: 'ringo', meaning: 'Apel' }, { jp: 'りょこう', romaji: 'ryokou', meaning: 'Wisata' }] },
+                    { kana: 'る', romaji: 'ru', pronounce: 'Bunyi R/L ringan + u.', strokes: 1, strokeDesc: '1. Satu goresan seperti angka 3 dengan simpul kecil di bawah.', mnemonic: 'Angka 3 dengan permata ("RU"by) di bawahnya.', examples: [{ jp: 'くるま', romaji: 'kuruma', meaning: 'Mobil' }, { jp: 'るす', romaji: 'rusu', meaning: 'Tidak ada di rumah' }] },
+                    { kana: 'れ', romaji: 're', pronounce: 'Bunyi R/L ringan + e.', strokes: 2, strokeDesc: '1. Garis vertikal. 2. Garis zig-zag memotong lalu ujungnya melengkung keluar.', mnemonic: 'Mirip ね tapi ekornya melambai ke luar.', examples: [{ jp: 'れきし', romaji: 'rekishi', meaning: 'Sejarah' }, { jp: 'れい', romaji: 'rei', meaning: 'Nol / Contoh' }] },
+                    { kana: 'ろ', romaji: 'ro', pronounce: 'Bunyi R/L ringan + o.', strokes: 1, strokeDesc: '1. Satu goresan persis seperti angka 3 polos tanpa simpul.', mnemonic: 'Mirip る tapi tanpa permata di bawah.', examples: [{ jp: 'ろく', romaji: 'roku', meaning: 'Enam (6)' }, { jp: 'ろうそく', romaji: 'rousoku', meaning: 'Lilin' }] }
+                ]
+            },
+            {
+                id: 'wa', name: 'Baris Wa & N', label: 'W + N',
+                chars: [
+                    { kana: 'わ', romaji: 'wa', pronounce: 'Seperti "wa" pada "warna".', strokes: 2, strokeDesc: '1. Garis vertikal. 2. Garis zig-zag memotong lalu melengkung ke bawah seperti C terbalik.', mnemonic: 'Terlihat seperti tongkat sihir ("WA"nd).', examples: [{ jp: 'わたし', romaji: 'watashi', meaning: 'Saya' }, { jp: 'わらい', romaji: 'warai', meaning: 'Tawa' }] },
+                    { kana: 'を', romaji: 'wo', pronounce: 'Dibaca "o" (partikel penanda objek).', strokes: 3, strokeDesc: '1. Garis mendatar. 2. Garis memotong membentuk lekuk h. 3. Lengkungan C di bawah.', mnemonic: 'Seperti orang yang melompat sambil berteriak "WO"ah!', examples: [{ jp: 'みずを', romaji: 'mizu wo', meaning: '(Minum) air' }, { jp: 'ほんを', romaji: 'hon wo', meaning: '(Membaca) buku' }] },
+                    { kana: 'ん', romaji: 'n', pronounce: 'Bunyi sengau "n", "m", atau "ng".', strokes: 1, strokeDesc: '1. Satu goresan miring turun lalu naik melengkung seperti huruf "h".', mnemonic: 'Sangat mirip dengan huruf "n" kecil yang miring.', examples: [{ jp: 'ほん', romaji: 'hon', meaning: 'Buku' }, { jp: 'にほん', romaji: 'nihon', meaning: 'Jepang' }] }
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 2. STATE APLIKASI & LOCALSTORAGE
+        // ==========================================
+        let selectedRowIds = new Set(['a']);
+        let masteredKana = new Set(JSON.parse(localStorage.getItem('kanaflow_mastered_kana') || '[]'));
+        let stats = JSON.parse(localStorage.getItem('kanaflow_stats') || '{"sessions":0,"totalAcc":0,"bestStreak":0}');
+
+        // Practice Session State
+        let currentMode = 'flashcard';
+        let practiceQueue = [];
+        let currentIndex = 0;
+        let currentItem = null;
+        let correctCount = 0;
+        let streak = 0;
+        let mistakesList = [];
+        let isCardFlipped = false;
+        let isAnsweringLocked = false;
+        let activeModalItem = null;
+
+        // ==========================================
+        // 3. SISTEM AUDIO MULTI-LAYERED (ANTI GAGAL)
+        // ==========================================
+        let activeAudioEl = null;
+        let availableVoices = [];
+
+        function loadVoices() {
+            if ('speechSynthesis' in window) {
+                availableVoices = window.speechSynthesis.getVoices() || [];
+            }
+        }
+        if ('speechSynthesis' in window) {
+            loadVoices();
+            if (window.speechSynthesis.onvoiceschanged !== undefined) {
+                window.speechSynthesis.onvoiceschanged = loadVoices;
+            }
+        }
+
+        function setAudioBtnAnimation(btnEl, playing) {
+            if (!btnEl) return;
+            if (playing) btnEl.classList.add('audio-playing');
+            else btnEl.classList.remove('audio-playing');
+        }
+
+        function playJapaneseAudio(text, btnEl = null) {
+            // Hentikan audio sebelumnya jika sedang berjalan
+            if (activeAudioEl) {
+                activeAudioEl.pause();
+                activeAudioEl = null;
+            }
+            if ('speechSynthesis' in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+
+            setAudioBtnAnimation(btnEl, true);
+
+            // LAYER 1: Google Translate TTS via HTML5 Audio
+            const url = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=ja&client=tw-ob&q=' + encodeURIComponent(text);
+            const audio = new Audio(url);
+            activeAudioEl = audio;
+
+            let didFallback = false;
+            const runFallback = () => {
+                if (didFallback) return;
+                didFallback = true;
+                fallbackSpeechSynthesis(text, btnEl);
+            };
+
+            audio.onended = () => setAudioBtnAnimation(btnEl, false);
+            audio.onerror = runFallback;
+
+            const playPromise = audio.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(runFallback);
+            }
+        }
+
+        function fallbackSpeechSynthesis(text, btnEl = null) {
+            // LAYER 2: Web Speech API fallback
+            if (!('speechSynthesis' in window)) {
+                setAudioBtnAnimation(btnEl, false);
+                showToast('Suara tidak dapat diputar. Pastikan volume media menyala atau coba buka di tab baru (Chrome/Safari).');
+                return;
+            }
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ja-JP';
+                utterance.rate = 0.85;
+
+                const voices = availableVoices.length ? availableVoices : window.speechSynthesis.getVoices();
+                const jpVoice = voices.find(v => v.lang === 'ja-JP') || voices.find(v => v.lang && v.lang.startsWith('ja'));
+                if (jpVoice) utterance.voice = jpVoice;
+
+                utterance.onend = () => setAudioBtnAnimation(btnEl, false);
+                utterance.onerror = () => {
+                    setAudioBtnAnimation(btnEl, false);
+                    // LAYER 3: Notifikasi ramah
+                    showToast('Suara diblokir atau volume mati. Coba cek volume media atau buka di tab baru (Chrome/Safari).');
+                };
+
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                setAudioBtnAnimation(btnEl, false);
+                showToast('Suara tidak tersedia di mode preview ini. Coba buka di tab baru (Chrome/Safari).');
+            }
+        }
+
+        function testAudioPlayback() {
+            const btn = document.getElementById('btn-test-audio');
+            showToast('Memutar tes suara: "あいうえお" (aiueo)...');
+            playJapaneseAudio('あいうえお', btn);
+        }
+
+        // ==========================================
+        // 4. NAVIGASI, TOAST & STORAGE
+        // ==========================================
+        function switchView(viewName) {
+            ['learn', 'select', 'progress', 'practice', 'result'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.add('hidden');
+            });
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+            const activeCls = 'px-2.5 sm:px-4 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold transition-all bg-white text-indigoJP shadow-sm';
+            const inactiveCls = 'px-2.5 sm:px-4 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold transition-all text-muted hover:text-indigoJP';
+
+            document.getElementById('nav-learn').className = viewName === 'learn' ? activeCls : inactiveCls;
+            document.getElementById('nav-select').className = (viewName === 'select' || viewName === 'practice' || viewName === 'result') ? `${activeCls} flex items-center gap-1` : `${inactiveCls} flex items-center gap-1`;
+            document.getElementById('nav-progress').className = viewName === 'progress' ? activeCls : inactiveCls;
+
+            if (viewName === 'learn') renderReferenceGrid();
+            if (viewName === 'select') renderSelectorRows();
+            if (viewName === 'progress') renderProgressView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        let toastTimer = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 3400);
+        }
+
+        function saveData() {
+            localStorage.setItem('kanaflow_mastered_kana', JSON.stringify([...masteredKana]));
+            localStorage.setItem('kanaflow_stats', JSON.stringify(stats));
+            updateLearnMasteredBadge();
+        }
+
+        function updateLearnMasteredBadge() {
+            const total = 46;
+            const el = document.getElementById('learn-progress-text');
+            if (el) el.textContent = `${masteredKana.size} / ${total} huruf`;
+        }
+
+        // ==========================================
+        // 5. MODE BELAJAR (TABEL REFERENSI)
+        // ==========================================
+        function renderReferenceGrid() {
+            const container = document.getElementById('reference-grid-container');
+            updateLearnMasteredBadge();
+
+            container.innerHTML = HIRAGANA_GROUPS.map(group => {
+                const cardsHtml = group.chars.map(item => {
+                    const isMastered = masteredKana.has(item.kana);
+                    return `
+                        <button onclick='openDetailModal(${JSON.stringify(item)}, "${group.name}")' class="relative group bg-white hover:bg-sakura-light/60 border ${isMastered ? 'border-matcha/60 bg-matcha-light/25' : 'border-stone-200/80'} hover:border-sakura rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-center transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5 active:scale-95">
+                            ${isMastered ? '<span class="absolute top-2 right-2 w-4 h-4 rounded-full bg-matcha text-white text-[10px] flex items-center justify-center font-bold" title="Sudah Hafal">✓</span>' : ''}
+                            <span class="font-jp font-bold text-3xl sm:text-4xl text-indigoJP">${item.kana}</span>
+                            <span class="text-xs font-bold text-muted group-hover:text-sakura-dark mt-1">${item.romaji}</span>
+                        </button>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-washiCard/95 rounded-2xl p-4 sm:p-5 border border-stone-200/70">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-indigoJP text-sm sm:text-base">${group.name}</h3>
+                                <span class="text-[11px] text-muted font-medium px-2 py-0.5 bg-washi rounded-md border border-stone-200/60">${group.label}</span>
+                            </div>
+                            <button onclick="selectSingleRowAndPractice('${group.id}')" class="text-xs font-semibold text-sakura-dark hover:underline">
+                                Hafalkan baris ini →
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3">
+                            ${cardsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectSingleRowAndPractice(rowId) {
+            selectedRowIds = new Set([rowId]);
+            switchView('select');
+        }
+
+        // ==========================================
+        // 6. MODAL DETAIL & KANVAS TRACING + UNDO
+        // ==========================================
+        let canvas, ctx, isDrawing = false, strokeHistory = [];
+
+        function openDetailModal(item, rowName) {
+            activeModalItem = item;
+            document.getElementById('modal-row-badge').textContent = rowName;
+            document.getElementById('modal-strokes-badge').textContent = `${item.strokes} Goresan`;
+            document.getElementById('modal-kana').textContent = item.kana;
+            document.getElementById('modal-romaji').textContent = item.romaji;
+            document.getElementById('modal-pronounce').textContent = item.pronounce;
+            document.getElementById('modal-mnemonic').textContent = item.mnemonic;
+            document.getElementById('modal-stroke-desc').textContent = item.strokeDesc;
+            document.getElementById('canvas-watermark').textContent = item.kana;
+            document.getElementById('modal-audio-btn').onclick = function () {
+                playJapaneseAudio(item.kana, this);
+            };
+
+            // Render contoh kosakata
+            const exContainer = document.getElementById('modal-examples-list');
+            exContainer.innerHTML = item.examples.map(ex => `
+                <div class="bg-matcha-light/60 rounded-2xl p-3.5 border border-matcha/20 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="font-jp font-bold text-lg text-indigoJP leading-tight">${ex.jp}</p>
+                        <p class="text-xs font-semibold text-ink">${ex.romaji} — <span class="text-muted font-normal">${ex.meaning}</span></p>
+                    </div>
+                    <button onclick="playJapaneseAudio('${ex.jp}', this)" class="p-2 rounded-full bg-white hover:bg-matcha hover:text-white text-matcha shadow-sm transition-colors shrink-0" title="Dengar kata">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                    </button>
+                </div>
+            `).join('');
+
+            updateModalMasteredButton();
+
+            const modal = document.getElementById('detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(initTracingCanvas, 60);
+        }
+
+        function updateModalMasteredButton() {
+            if (!activeModalItem) return;
+            const btn = document.getElementById('modal-mastered-btn');
+            const isMastered = masteredKana.has(activeModalItem.kana);
+            if (isMastered) {
+                btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-matcha bg-matcha text-white transition-all flex items-center gap-1';
+                btn.innerHTML = '✓ Sudah Hafal';
+            } else {
+                btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-stone-300 bg-white text-muted hover:text-matcha hover:border-matcha transition-all flex items-center gap-1';
+                btn.innerHTML = 'Tandai Sudah Hafal';
+            }
+        }
+
+        function toggleModalMastered() {
+            if (!activeModalItem) return;
+            if (masteredKana.has(activeModalItem.kana)) {
+                masteredKana.delete(activeModalItem.kana);
+            } else {
+                masteredKana.add(activeModalItem.kana);
+                showToast(`Mantap! Huruf "${activeModalItem.kana}" ditandai sudah hafal.`);
+            }
+            saveData();
+            updateModalMasteredButton();
+            renderReferenceGrid();
+        }
+
+        function closeDetailModal() {
+            const modal = document.getElementById('detail-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function initTracingCanvas() {
+            canvas = document.getElementById('tracing-canvas');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            ctx = canvas.getContext('2d');
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#2D3E5E';
+            strokeHistory = [];
+
+            const getPos = (e) => {
+                const r = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - r.left, y: clientY - r.top };
+            };
+
+            const startDraw = (e) => {
+                isDrawing = true;
+                strokeHistory.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            };
+            const draw = (e) => {
+                if (!isDrawing) return;
+                if (e.touches) e.preventDefault();
+                const pos = getPos(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            };
+            const stopDraw = () => {
+                isDrawing = false;
+                ctx.closePath();
+            };
+
+            canvas.onmousedown = startDraw;
+            canvas.onmousemove = draw;
+            canvas.onmouseup = stopDraw;
+            canvas.onmouseleave = stopDraw;
+            canvas.ontouchstart = startDraw;
+            canvas.ontouchmove = draw;
+            canvas.ontouchend = stopDraw;
+        }
+
+        function undoTracingCanvas() {
+            if (ctx && strokeHistory.length > 0) {
+                const prevState = strokeHistory.pop();
+                ctx.putImageData(prevState, 0, 0);
+            }
+        }
+
+        function clearTracingCanvas() {
+            if (ctx && canvas) {
+                strokeHistory = [];
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        // ==========================================
+        // 7. PEMILIH BARIS KUSTOM
+        // ==========================================
+        function renderSelectorRows() {
+            const container = document.getElementById('selector-rows-container');
+            container.innerHTML = HIRAGANA_GROUPS.map(g => {
+                const isSelected = selectedRowIds.has(g.id);
+                const previewKana = g.chars.map(c => c.kana).join(' ');
+                const masteredInRow = g.chars.filter(c => masteredKana.has(c.kana)).length;
+                return `
+                    <button onclick="toggleRowSelection('${g.id}')" class="text-left p-3.5 rounded-2xl border-2 transition-all flex flex-col justify-between ${isSelected ? 'border-indigoJP bg-indigoJP-soft/60 shadow-sm' : 'border-stone-200 bg-white hover:border-sakura'}">
+                        <div class="flex items-center justify-between w-full mb-1.5">
+                            <span class="font-bold text-sm text-indigoJP">${g.name}</span>
+                            <div class="w-5 h-5 rounded-md border flex items-center justify-center ${isSelected ? 'bg-indigoJP border-indigoJP text-white' : 'border-stone-300 bg-white'}">
+                                ${isSelected ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>' : ''}
+                            </div>
+                        </div>
+                        <div class="font-jp text-sm text-muted tracking-wider mb-1">${previewKana}</div>
+                        <div class="flex items-center justify-between text-[11px] font-medium">
+                            <span class="text-muted">${g.chars.length} huruf</span>
+                            ${masteredInRow === g.chars.length ? '<span class="text-matcha font-bold">✓ Hafal</span>' : `<span class="text-muted">${masteredInRow}/${g.chars.length}</span>`}
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            updateSelectorSummary();
+        }
+
+        function toggleRowSelection(id) {
+            if (selectedRowIds.has(id)) selectedRowIds.delete(id);
+            else selectedRowIds.add(id);
+            renderSelectorRows();
+        }
+
+        function quickSelect(type) {
+            if (type === 'vowels') selectedRowIds = new Set(['a']);
+            else if (type === 'all') selectedRowIds = new Set(HIRAGANA_GROUPS.map(g => g.id));
+            else if (type === 'clear') selectedRowIds.clear();
+            renderSelectorRows();
+        }
+
+        function updateSelectorSummary() {
+            let totalChars = 0;
+            let rowNames = [];
+            HIRAGANA_GROUPS.forEach(g => {
+                if (selectedRowIds.has(g.id)) {
+                    totalChars += g.chars.length;
+                    rowNames.push(g.name.replace('Baris ', ''));
+                }
+            });
+
+            document.getElementById('selected-char-count').textContent = totalChars;
+            const navBadge = document.getElementById('nav-badge-count');
+            if (totalChars > 0) {
+                navBadge.textContent = totalChars;
+                navBadge.classList.remove('hidden');
+                document.getElementById('selected-summary-title').textContent = `${rowNames.length} baris terpilih (${totalChars} huruf)`;
+                document.getElementById('selected-summary-sub').textContent = rowNames.join(', ');
+            } else {
+                navBadge.classList.add('hidden');
+                document.getElementById('selected-summary-title').textContent = 'Belum ada baris dipilih';
+                document.getElementById('selected-summary-sub').textContent = 'Centang minimal satu baris di atas.';
+            }
+
+            ['btn-start-flashcard', 'btn-start-quiz', 'btn-start-typing'].forEach(btnId => {
+                document.getElementById(btnId).disabled = (totalChars === 0);
+            });
+        }
+
+        // ==========================================
+        // 8. TAB PROGRES
+        // ==========================================
+        function renderProgressView() {
+            const totalAll = 46;
+            const masteredCount = masteredKana.size;
+            const pctTotal = Math.round((masteredCount / totalAll) * 100);
+
+            document.getElementById('stat-mastery-pct').textContent = `${pctTotal}%`;
+            document.getElementById('stat-mastered-count').textContent = masteredCount;
+            document.getElementById('stat-sessions').textContent = stats.sessions;
+            document.getElementById('stat-best-streak').textContent = stats.bestStreak;
+
+            const list = document.getElementById('progress-rows-list');
+            list.innerHTML = HIRAGANA_GROUPS.map(g => {
+                const done = g.chars.filter(c => masteredKana.has(c.kana)).length;
+                const pct = Math.round((done / g.chars.length) * 100);
+                return `
+                    <div class="bg-washi p-3.5 rounded-2xl border border-stone-200/70">
+                        <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                            <span class="text-indigoJP">${g.name}</span>
+                            <span class="${pct === 100 ? 'text-matcha' : 'text-muted'}">${done}/${g.chars.length} (${pct}%)</span>
+                        </div>
+                        <div class="w-full h-2 bg-stone-200 rounded-full overflow-hidden">
+                            <div class="h-full ${pct === 100 ? 'bg-matcha' : 'bg-indigoJP'} transition-all" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function resetAllProgress() {
+            masteredKana.clear();
+            stats = { sessions: 0, totalAcc: 0, bestStreak: 0 };
+            saveData();
+            renderProgressView();
+            showToast('Semua progres telah direset.');
+        }
+
+        // ==========================================
+        // 9. ENGINE LATIHAN (FLASHCARD / QUIZ / TYPING)
+        // ==========================================
+        function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+        function startPractice(mode, customQueue = null) {
+            currentMode = mode;
+            const shouldShuffle = document.getElementById('shuffle-toggle').checked;
+
+            if (customQueue) {
+                practiceQueue = shouldShuffle ? shuffle(customQueue) : [...customQueue];
+            } else {
+                let pool = [];
+                HIRAGANA_GROUPS.forEach(g => {
+                    if (selectedRowIds.has(g.id)) {
+                        g.chars.forEach(c => pool.push({ ...c, rowId: g.id, rowName: g.name }));
+                    }
+                });
+                practiceQueue = shouldShuffle ? shuffle(pool) : pool;
+            }
+
+            if (practiceQueue.length === 0) {
+                showToast('Pilih minimal 1 baris terlebih dahulu.');
+                return;
+            }
+
+            currentIndex = 0;
+            correctCount = 0;
+            streak = 0;
+            mistakesList = [];
+            isAnsweringLocked = false;
+
+            const labels = { flashcard: 'Flashcard', quiz: 'Kuis Pilihan Ganda', typing: 'Mode Ketik' };
+            document.getElementById('practice-mode-label').textContent = labels[mode];
+            ['mode-flashcard', 'mode-quiz', 'mode-typing'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            document.getElementById(`mode-${mode}`).classList.remove('hidden');
+
+            switchView('practice');
+            loadPracticeItem();
+        }
+
+        function loadPracticeItem() {
+            if (currentIndex >= practiceQueue.length) {
+                finishPracticeSession();
+                return;
+            }
+
+            isAnsweringLocked = false;
+            currentItem = practiceQueue[currentIndex];
+            document.getElementById('practice-counter').textContent = `${currentIndex + 1} / ${practiceQueue.length}`;
+            document.getElementById('practice-streak').textContent = streak;
+            document.getElementById('practice-progress-bar').style.width = `${(currentIndex / practiceQueue.length) * 100}%`;
+
+            if (currentMode === 'flashcard') {
+                isCardFlipped = false;
+                document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
+                document.getElementById('fc-row-badge').textContent = currentItem.rowName;
+                document.getElementById('fc-front-kana').textContent = currentItem.kana;
+                document.getElementById('fc-back-kana').textContent = currentItem.kana;
+                document.getElementById('fc-back-romaji').textContent = currentItem.romaji;
+                document.getElementById('fc-back-pronounce').textContent = currentItem.pronounce;
+                document.getElementById('fc-back-mnemonic').textContent = currentItem.mnemonic;
+                document.getElementById('fc-back-word').textContent = `${currentItem.examples[0].jp} (${currentItem.examples[0].romaji})`;
+                document.getElementById('fc-back-meaning').textContent = currentItem.examples[0].meaning;
+            } else if (currentMode === 'quiz') {
+                renderQuizQuestion();
+            } else if (currentMode === 'typing') {
+                document.getElementById('typing-prompt').textContent = currentItem.kana;
+                const input = document.getElementById('typing-input');
+                input.value = '';
+                input.disabled = false;
+                input.className = 'w-full text-center text-2xl font-bold py-3 px-4 rounded-2xl border-2 border-stone-300 focus:border-indigoJP focus:outline-none bg-washi transition-colors';
+                document.getElementById('typing-feedback').textContent = '';
+                document.getElementById('typing-submit-btn').disabled = false;
+                document.getElementById('typing-submit-btn').classList.remove('hidden');
+                document.getElementById('typing-next-btn').classList.add('hidden');
+                setTimeout(() => input.focus(), 100);
+            }
+        }
+
+        function flipFlashcard() {
+            isCardFlipped = !isCardFlipped;
+            document.getElementById('flashcard-inner').classList.toggle('rotate-y-180', isCardFlipped);
+        }
+
+        function answerFlashcard(knewIt) {
+            if (knewIt) {
+                correctCount++;
+                streak++;
+                masteredKana.add(currentItem.kana);
+                if (streak > stats.bestStreak) stats.bestStreak = streak;
+                saveData();
+            } else {
+                streak = 0;
+                mistakesList.push(currentItem);
+                practiceQueue.push(currentItem);
+            }
+            currentIndex++;
+            loadPracticeItem();
+        }
+
+        function renderQuizQuestion() {
+            document.getElementById('quiz-score').textContent = correctCount;
+            document.getElementById('quiz-prompt').textContent = currentItem.kana;
+            document.getElementById('quiz-feedback').textContent = '';
+
+            const allCharsPool = HIRAGANA_GROUPS.flatMap(g => g.chars);
+            const distractors = shuffle(allCharsPool.filter(c => c.romaji !== currentItem.romaji)).slice(0, 3);
+            const options = shuffle([currentItem, ...distractors]);
+
+            document.getElementById('quiz-options').innerHTML = options.map(opt => {
+                return `<button onclick="selectQuizOption(this, '${opt.kana}')" class="py-4 px-3 rounded-2xl bg-white border-2 border-stone-200 hover:border-indigoJP text-indigoJP font-bold text-2xl shadow-sm transition-all active:scale-95">${opt.romaji}</button>`;
+            }).join('');
+        }
+
+        function selectQuizOption(btn, selectedKana) {
+            if (isAnsweringLocked) return;
+            isAnsweringLocked = true;
+            const feedbackEl = document.getElementById('quiz-feedback');
+
+            if (selectedKana === currentItem.kana) {
+                btn.className = 'py-4 px-3 rounded-2xl bg-matcha border-2 border-matcha text-white font-bold text-2xl shadow-sm transition-all';
+                feedbackEl.innerHTML = '<span class="text-matcha">✨ Benar! Hebat!</span>';
+                correctCount++;
+                streak++;
+                masteredKana.add(currentItem.kana);
+                if (streak > stats.bestStreak) stats.bestStreak = streak;
+                saveData();
+                playJapaneseAudio(currentItem.kana);
+            } else {
+                btn.className = 'py-4 px-3 rounded-2xl bg-sakura-dark border-2 border-sakura-dark text-white font-bold text-2xl shadow-sm transition-all';
+                feedbackEl.innerHTML = `<span class="text-sakura-dark">Kurang tepat — Jawabannya: <strong>${currentItem.romaji} (${currentItem.kana})</strong></span>`;
+                streak = 0;
+                mistakesList.push(currentItem);
+            }
+
+            setTimeout(() => {
+                currentIndex++;
+                loadPracticeItem();
+            }, 950);
+        }
+
+        function submitTypingAnswer(e) {
+            e.preventDefault();
+            if (isAnsweringLocked) return;
+            const input = document.getElementById('typing-input');
+            const val = input.value.trim().toLowerCase();
+            if (!val) return;
+
+            isAnsweringLocked = true;
+            input.disabled = true;
+            document.getElementById('typing-submit-btn').classList.add('hidden');
+            document.getElementById('typing-next-btn').classList.remove('hidden');
+            const feedback = document.getElementById('typing-feedback');
+
+            const validAnswers = [currentItem.romaji];
+            if (currentItem.romaji === 'shi') validAnswers.push('si');
+            if (currentItem.romaji === 'chi') validAnswers.push('ti');
+            if (currentItem.romaji === 'tsu') validAnswers.push('tu');
+            if (currentItem.romaji === 'fu') validAnswers.push('hu');
+            if (currentItem.romaji === 'wo') validAnswers.push('o');
+
+            if (validAnswers.includes(val)) {
+                input.classList.add('border-matcha', 'bg-matcha-light', 'text-matcha');
+                feedback.innerHTML = '<span class="text-matcha">✨ Tepat sekali!</span>';
+                correctCount++;
+                streak++;
+                masteredKana.add(currentItem.kana);
+                if (streak > stats.bestStreak) stats.bestStreak = streak;
+                saveData();
+                playJapaneseAudio(currentItem.kana);
+            } else {
+                input.classList.add('border-sakura-dark', 'bg-sakura-light', 'text-sakura-dark');
+                feedback.innerHTML = `<span class="text-sakura-dark">Belum tepat. Jawaban benar: <strong>${currentItem.romaji}</strong></span>`;
+                streak = 0;
+                mistakesList.push(currentItem);
+            }
+        }
+
+        function nextTypingItem() {
+            currentIndex++;
+            loadPracticeItem();
+        }
+
+        function finishPracticeSession() {
+            document.getElementById('practice-progress-bar').style.width = '100%';
+            const total = practiceQueue.length;
+            const accuracy = Math.min(100, Math.round((correctCount / total) * 100));
+
+            stats.sessions++;
+            stats.totalAcc += accuracy;
+            saveData();
+
+            document.getElementById('result-accuracy').textContent = `${accuracy}%`;
+            document.getElementById('result-correct').textContent = correctCount;
+            document.getElementById('result-wrong').textContent = mistakesList.length;
+
+            const mistakesContainer = document.getElementById('result-mistakes-container');
+            const retryBtn = document.getElementById('btn-retry-mistakes');
+            if (mistakesList.length > 0) {
+                mistakesContainer.classList.remove('hidden');
+                retryBtn.classList.remove('hidden');
+                const uniqueMistakes = [...new Map(mistakesList.map(m => [m.kana, m])).values()];
+                document.getElementById('result-mistakes-list').innerHTML = uniqueMistakes.map(m => `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-sakura/40 text-indigoJP font-bold text-sm shadow-sm">
+                        <span class="font-jp text-lg">${m.kana}</span>
+                        <span class="text-xs text-muted">${m.romaji}</span>
+                    </span>
+                `).join('');
+            } else {
+                mistakesContainer.classList.add('hidden');
+                retryBtn.classList.add('hidden');
+            }
+
+            switchView('result');
+        }
+
+        function retryMistakes() {
+            const uniqueMistakes = [...new Map(mistakesList.map(m => [m.kana, m])).values()];
+            startPractice(currentMode, uniqueMistakes);
+        }
+
+        document.getElementById('detail-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'detail-modal') closeDetailModal();
+        });
+
+        window.onload = function () {
+            renderReferenceGrid();
+            updateSelectorSummary();
+        };
+    </script>
+</body>
+</html>

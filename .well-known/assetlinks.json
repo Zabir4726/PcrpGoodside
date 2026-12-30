@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.belajardasarjapan.twa",
+        "sha256_cert_fingerprints": ["00:06:F3:72:72:D9:0C:8F:40:FB:CB:B0:91:FD:43:18:1E:51:A2:9A:18:57:48:FE:DF:2E:83:34:06:E0:3B:85"]
+      }
+    }]

@@ -739,10 +739,16 @@
         }
 
         function testAudioPlayback() {
-            const btn = document.getElementById('btn-test-audio');
-            showToast('Memutar tes suara: "あいうえお" (aiueo)...');
-            playJapaneseAudio('あいうえお', btn);
-        }
+    if (!('speechSynthesis' in window)) {
+        showToast('Browser tidak mendukung speechSynthesis.');
+        return;
+    }
+    const voices = window.speechSynthesis.getVoices();
+    const jpVoices = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+    showToast(`Total suara: ${voices.length} | Suara Jepang: ${jpVoices.length}`);
+    playJapaneseAudio('あいうえお', document.getElementById('btn-test-audio'));
+}
+
 
         // ==========================================
         // 4. NAVIGASI, TOAST & STORAGE

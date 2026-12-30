@@ -158,7 +158,7 @@
                         <span>🌸</span> Panduan Referensi Lengkap 46 Huruf
                     </span>
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-indigoJP tracking-tight mb-2">
-                        Kenali & Kuasai Hiragana Sebelum Menghafal
+                        Kenali & Kuasai Hiragana Sebelum Menghafal by sabir
                     </h2>
                     <p class="text-sm sm:text-base text-muted leading-relaxed mb-5">
                         Ketuk huruf mana saja untuk melihat detail lengkap, mendengarkan suara asli Jepang, tips mengingat (mnemonik), panduan urutan goresan, contoh kosakata, serta <strong>kanvas latihan menulis</strong>.
@@ -681,9 +681,8 @@
         let activeModalItem = null;
 
         // ==========================================
-        // 3. SISTEM AUDIO MULTI-LAYERED (ANTI GAGAL)
+        // 3. SISTEM AUDIO (OPTIMAL UNTUK HP)
         // ==========================================
-        let activeAudioEl = null;
         let availableVoices = [];
 
         function loadVoices() {
@@ -705,67 +704,38 @@
         }
 
         function playJapaneseAudio(text, btnEl = null) {
-            // Hentikan audio sebelumnya jika sedang berjalan
-            if (activeAudioEl) {
-                activeAudioEl.pause();
-                activeAudioEl = null;
-            }
-            if ('speechSynthesis' in window) {
-                try { window.speechSynthesis.cancel(); } catch (e) {}
-            }
-
             setAudioBtnAnimation(btnEl, true);
 
-            // LAYER 1: Google Translate TTS via HTML5 Audio
-            const url = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=ja&client=tw-ob&q=' + encodeURIComponent(text);
-            const audio = new Audio(url);
-            activeAudioEl = audio;
+            // Panggil Web Speech API SECARA SINKRON di dalam event klik
+            // agar tidak diblokir kebijakan autoplay HP (iOS Safari / Android Chrome)
+            if ('speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'ja-JP';
+                    utterance.rate = 0.85;
+                    utterance.volume = 1.0;
 
-            let didFallback = false;
-            const runFallback = () => {
-                if (didFallback) return;
-                didFallback = true;
-                fallbackSpeechSynthesis(text, btnEl);
-            };
+                    const voices = availableVoices.length ? availableVoices : window.speechSynthesis.getVoices();
+                    const jpVoice = voices.find(v => v.lang === 'ja-JP' || v.lang === 'ja_JP') 
+                                 || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'));
+                    if (jpVoice) utterance.voice = jpVoice;
 
-            audio.onended = () => setAudioBtnAnimation(btnEl, false);
-            audio.onerror = runFallback;
+                    utterance.onend = () => setAudioBtnAnimation(btnEl, false);
+                    utterance.onerror = () => {
+                        setAudioBtnAnimation(btnEl, false);
+                        showToast('Suara tidak bisa diputar. Pastikan volume media HP menyala & data suara Jepang terpasang.');
+                    };
 
-            const playPromise = audio.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(runFallback);
+                    window.speechSynthesis.speak(utterance);
+                    return;
+                } catch (e) {
+                    // Lanjut ke fallback di bawah jika error
+                }
             }
-        }
 
-        function fallbackSpeechSynthesis(text, btnEl = null) {
-            // LAYER 2: Web Speech API fallback
-            if (!('speechSynthesis' in window)) {
-                setAudioBtnAnimation(btnEl, false);
-                showToast('Suara tidak dapat diputar. Pastikan volume media menyala atau coba buka di tab baru (Chrome/Safari).');
-                return;
-            }
-            try {
-                window.speechSynthesis.cancel();
-                const utterance = new SpeechSynthesisUtterance(text);
-                utterance.lang = 'ja-JP';
-                utterance.rate = 0.85;
-
-                const voices = availableVoices.length ? availableVoices : window.speechSynthesis.getVoices();
-                const jpVoice = voices.find(v => v.lang === 'ja-JP') || voices.find(v => v.lang && v.lang.startsWith('ja'));
-                if (jpVoice) utterance.voice = jpVoice;
-
-                utterance.onend = () => setAudioBtnAnimation(btnEl, false);
-                utterance.onerror = () => {
-                    setAudioBtnAnimation(btnEl, false);
-                    // LAYER 3: Notifikasi ramah
-                    showToast('Suara diblokir atau volume mati. Coba cek volume media atau buka di tab baru (Chrome/Safari).');
-                };
-
-                window.speechSynthesis.speak(utterance);
-            } catch (e) {
-                setAudioBtnAnimation(btnEl, false);
-                showToast('Suara tidak tersedia di mode preview ini. Coba buka di tab baru (Chrome/Safari).');
-            }
+            setAudioBtnAnimation(btnEl, false);
+            showToast('Browser ini tidak mendukung suara teks-ke-ucapan (Web Speech API).');
         }
 
         function testAudioPlayback() {
